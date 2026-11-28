@@ -1,0 +1,71 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Npgsql;
+using Sarthi.Models;
+using Sarthi.Services;
+
+namespace Sarthi.Controllers
+{
+    [ApiController]
+    [Route("[controller]")]
+    public class AuthController : ControllerBase
+    {
+        private readonly AuthService _authService;
+
+        public AuthController(AuthService authService)
+        {
+            _authService = authService;
+        }
+
+        [HttpPost("Register")]
+        public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+        {
+            RegisterResponse response = new RegisterResponse();
+            if(ValidateRegisterRequest(request))
+            {
+                return BadRequest(response);
+            }
+            if (await _authService.UserExist(request))
+            {
+                return Conflict("A user with this email or mobile number already exists.");
+            }
+
+            try
+            {
+                response = await _authService.RegisterServiceAsync(request);
+                return Ok(response);
+            }
+            catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return Conflict("A user with this email or mobile number already exists.");
+            }
+        }
+
+        [HttpPost("Login")]
+        public async Task<IActionResult> Login([FromBody] LoginRequest request)
+        {
+            LoginResponse response = new LoginResponse();
+            if (string.IsNullOrEmpty(request.UserName) || string.IsNullOrEmpty(request.Email) || string.IsNullOrEmpty(request.Mobile) || string.IsNullOrEmpty(request.Password))
+            {
+                return BadRequest(response);
+            }
+            try
+            {
+                response = await _authService.LoginServiceAsync(request);
+                return Ok(response);
+            }
+            catch (Exception)
+            {
+                return Unauthorized("Invalid credentials.");
+            }
+        }
+
+        private bool ValidateRegisterRequest(RegisterRequest request)
+        {
+            if (string.IsNullOrEmpty(request.Name) || string.IsNullOrEmpty(request.Email) || string.IsNullOrEmpty(request.Mobile) || string.IsNullOrEmpty(request.Password))
+            {
+                return true;
+            }
+            return false;
+        }
+    }
+}
