@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.OpenApi;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using Sarthi.Middleware;
 using Sarthi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -78,6 +79,7 @@ if (app.Environment.IsDevelopment() ||
 
 app.UseHttpsRedirection();
 
+app.UseMiddleware<ApiResponseMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 
