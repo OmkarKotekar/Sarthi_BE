@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Npgsql;
 using Sarthi.Models;
 using Sarthi.Services;
@@ -66,12 +68,14 @@ namespace Sarthi.Controllers
         {
             try
             {
-                var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "sub");
-                if (userIdClaim == null)
+                var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                    ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+
+                if (!Guid.TryParse(userIdValue, out var userId))
                 {
                     return Unauthorized("User ID claim not found.");
                 }
-                var userId = Guid.Parse(userIdClaim.Value);
+
                 var response = await _authService.GetProfileAsync(userId);
                 return Ok(response);
             }
