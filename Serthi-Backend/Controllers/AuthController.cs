@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 using Sarthi.Models;
 using Sarthi.Services;
@@ -56,6 +57,27 @@ namespace Sarthi.Controllers
             catch (Exception)
             {
                 return Unauthorized("Invalid credentials.");
+            }
+        }
+
+        [Authorize]
+        [HttpGet("Profile")]
+        public async Task<IActionResult> GetProfile()
+        {
+            try
+            {
+                var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "sub");
+                if (userIdClaim == null)
+                {
+                    return Unauthorized("User ID claim not found.");
+                }
+                var userId = Guid.Parse(userIdClaim.Value);
+                var response = await _authService.GetProfileAsync(userId);
+                return Ok(response);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, "An error occurred while retrieving the profile.");
             }
         }
 

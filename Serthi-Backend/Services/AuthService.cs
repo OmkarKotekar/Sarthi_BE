@@ -109,6 +109,33 @@ namespace Sarthi.Services
 
         }
 
+        public async Task<ProfileResponse> GetProfileAsync(Guid userId)
+        {
+            await using var connection = await _dataSource.OpenConnectionAsync();
+            var sql = $"""
+                SELECT "Username", "Email", "Mobile", "ProfilePicture", "PlanType"
+                FROM "{DatabaseTableNames.Users}"
+                WHERE "UID" = @userId;
+                """;
+            await using var command = new NpgsqlCommand(sql, connection);
+            command.Parameters.AddWithValue("userId", userId);
+            await using var reader = await command.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
+            {
+                throw new InvalidOperationException("User not found.");
+            }
+            return new ProfileResponse
+            {
+                Name = reader.GetString(0),
+                Email = reader.GetString(1),
+                Mobile = reader.GetString(2),
+                ProfilePicture = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
+                PlanType = reader.GetString(4),
+                UserPermissions = Array.Empty<string>(),
+                UserId = userId
+            };
+        }
+
         private static string HashPassword(string password)
         {
             var salt = RandomNumberGenerator.GetBytes(16);

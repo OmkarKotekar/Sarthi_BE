@@ -39,4 +39,15 @@
         public string[] UserPermissions { get; set; }
 
     }
+
+    public class ProfileResponse
+    {
+        public string Name { get; set; }
+        public string ProfilePicture { get; set; }
+        public string PlanType { get; set; }
+        public string[] UserPermissions { get; set; }
+        public string Email { get; set; }
+        public string Mobile { get; set; }
+        public Guid UserId { get; set; }
+    }
 }
