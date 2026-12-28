@@ -48,10 +48,10 @@ public sealed class JwtTokenService
     {
         var claims = new List<Claim>
         {
-            new(JwtRegisteredClaimNames.Sub, userId.ToString()),
-            new(JwtRegisteredClaimNames.Email, email),
+            //new(JwtRegisteredClaimNames.Sub, userId.ToString()),
+            //new(JwtRegisteredClaimNames.Email, email),
             new(ClaimTypes.Name, name),
-            new(ClaimTypes.MobilePhone, mobile),
+            //new(ClaimTypes.MobilePhone, mobile),
             new(ClaimTypes.Role, planType),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
