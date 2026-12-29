@@ -51,7 +51,7 @@ namespace Sarthi.Services
 
             var memberSql = $"""
         INSERT INTO "{DatabaseTableNames.WorkspaceMembers}"
-            ("WorkspaceMemberId", "WorkspaceId", "UserId", "Role", "JoinedOn", "JoinSequence")
+            ("WorkspaceMemberId", "WorkspaceId", "UID", "Role", "JoinedOn", "JoinSequence")
         VALUES
             (@workspaceMemberId, @workspaceId, @userId, @role, CURRENT_TIMESTAMP, @joinSequence);
         """;
