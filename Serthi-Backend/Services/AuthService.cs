@@ -19,13 +19,14 @@ namespace Sarthi.Services
         public async Task<RegisterResponse> RegisterServiceAsync(RegisterRequest request)
         {
             await using var connection = await _dataSource.OpenConnectionAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
             var sql = $"""
                 INSERT INTO "{DatabaseTableNames.Users}" ("Username", "Email", "Mobile", "PasswordHash", "ProfilePicture")
                 VALUES (@name, @email, @mobile, @passwordHash, @profilePicture)
                 RETURNING "UID", "PlanType";
                 """;
 
-            await using var command = new NpgsqlCommand(sql, connection);
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
             command.Parameters.AddWithValue("name", request.Name);
             command.Parameters.AddWithValue("email", request.Email);
             command.Parameters.AddWithValue("mobile", request.Mobile);
@@ -40,6 +41,42 @@ namespace Sarthi.Services
 
             var userId = reader.GetGuid(0);
             var planType = reader.GetString(1);
+            await reader.DisposeAsync();
+
+            var workspaceSql = $"""
+                INSERT INTO "{DatabaseTableNames.Workspaces}"
+                    ("WorkspaceName", "WorkspaceDescription", "WorkspaceType", "WorkspaceOwner", "WorkspacePassword")
+                VALUES
+                    (@workspaceName, @workspaceDescription, @workspaceType, @workspaceOwner, @workspacePassword)
+                RETURNING "UID";
+                """;
+
+            await using var workspaceCommand = new NpgsqlCommand(workspaceSql, connection, transaction);
+            workspaceCommand.Parameters.AddWithValue("workspaceName", $"{request.Name}'s Personal Workspace");
+            workspaceCommand.Parameters.AddWithValue("workspaceDescription", "Personal workspace");
+            workspaceCommand.Parameters.AddWithValue("workspaceType", 1);
+            workspaceCommand.Parameters.Add("workspaceOwner", NpgsqlTypes.NpgsqlDbType.Uuid).Value = userId;
+            workspaceCommand.Parameters.AddWithValue("workspacePassword", HashPassword(string.Empty));
+
+            var workspaceId = (Guid)(await workspaceCommand.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("The personal workspace could not be created."));
+
+            var memberSql = $"""
+                INSERT INTO "{DatabaseTableNames.WorkspaceMembers}"
+                    ("WorkspaceMemberId", "WorkspaceId", "UID", "Role", "JoinedOn", "JoinSequence")
+                VALUES
+                    (@workspaceMemberId, @workspaceId, @userId, @role, CURRENT_TIMESTAMP, @joinSequence);
+                """;
+
+            await using var memberCommand = new NpgsqlCommand(memberSql, connection, transaction);
+            memberCommand.Parameters.Add("workspaceMemberId", NpgsqlTypes.NpgsqlDbType.Uuid).Value = Guid.NewGuid();
+            memberCommand.Parameters.Add("workspaceId", NpgsqlTypes.NpgsqlDbType.Uuid).Value = workspaceId;
+            memberCommand.Parameters.Add("userId", NpgsqlTypes.NpgsqlDbType.Uuid).Value = userId;
+            memberCommand.Parameters.AddWithValue("role", "Owner");
+            memberCommand.Parameters.AddWithValue("joinSequence", 1L);
+
+            await memberCommand.ExecuteNonQueryAsync();
+            await transaction.CommitAsync();
 
             return new RegisterResponse
             {
